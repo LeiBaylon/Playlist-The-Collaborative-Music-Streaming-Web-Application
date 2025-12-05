@@ -1,0 +1,605 @@
+// Player state
+let isPlaying = false;
+let isShuffle = false;
+let repeatMode = 0; // 0: off, 1: repeat all, 2: repeat one
+let currentVolume = 1;
+let currentProgress = 0.3;
+
+// DOM Elements - declare globally
+let playPauseBtn, shuffleBtn, repeatBtn, prevBtn, nextBtn;
+let progressBar, progressFill, progressHandle;
+let volumeBtn, volumeBar, volumeFill, volumeHandle;
+let likeBtn;
+
+// Utility Functions (defined first so they're available)
+
+// Add ripple effect to buttons
+function addRippleEffect(button) {
+    const ripple = document.createElement('span');
+    ripple.classList.add('ripple');
+    button.style.position = 'relative';
+    button.style.overflow = 'hidden';
+    button.appendChild(ripple);
+    
+    setTimeout(() => {
+        ripple.remove();
+    }, 600);
+}
+
+// Add button click animation
+function addButtonClickAnimation(button) {
+    button.style.transform = 'scale(0.95)';
+    setTimeout(() => {
+        button.style.transform = '';
+    }, 150);
+}
+
+// Add heart animation
+function addHeartAnimation(icon) {
+    icon.style.animation = 'heartBeat 0.5s ease';
+    setTimeout(() => {
+        icon.style.animation = '';
+    }, 500);
+}
+
+// Toast notification system
+let toastTimeout;
+function showToast(message) {
+    // Remove existing toast
+    const existingToast = document.querySelector('.toast');
+    if (existingToast) {
+        existingToast.remove();
+    }
+    
+    // Create new toast
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    // Trigger animation
+    setTimeout(() => {
+        toast.classList.add('show');
+    }, 10);
+    
+    // Remove toast after delay
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => {
+            toast.remove();
+        }, 300);
+    }, 2000);
+}
+
+// Wait for DOM to load
+document.addEventListener('DOMContentLoaded', () => {
+    initializeApp();
+});
+
+function initializeApp() {
+    // Initialize DOM Elements
+    playPauseBtn = document.getElementById('playPauseBtn');
+    shuffleBtn = document.getElementById('shuffleBtn');
+    repeatBtn = document.getElementById('repeatBtn');
+    prevBtn = document.getElementById('prevBtn');
+    nextBtn = document.getElementById('nextBtn');
+    progressBar = document.querySelector('.progress-bar');
+    progressFill = document.getElementById('progressFill');
+    progressHandle = document.getElementById('progressHandle');
+    volumeBtn = document.getElementById('volumeBtn');
+    volumeBar = document.querySelector('.volume-bar');
+    volumeFill = document.getElementById('volumeFill');
+    volumeHandle = document.getElementById('volumeHandle');
+    likeBtn = document.querySelector('.like-btn');
+
+    // Play/Pause functionality
+    if (playPauseBtn) {
+        playPauseBtn.addEventListener('click', () => togglePlayPause(playPauseBtn));
+    }
+
+    function togglePlayPause(btn) {
+        isPlaying = !isPlaying;
+        updatePlayPauseButton(btn);
+        
+        // Add ripple effect
+        addRippleEffect(btn);
+    }
+
+    function updatePlayPauseButton(btn) {
+        const icon = btn.querySelector('i');
+        if (isPlaying) {
+            icon.className = 'fa-solid fa-circle-pause';
+    // All play buttons
+    const allPlayButtons = document.querySelectorAll('.play-btn, .play-btn-small');
+    allPlayButtons.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            isPlaying = true;
+            if (playPauseBtn) {
+                updatePlayPauseButton(playPauseBtn);
+            }
+            
+            // Add click animation
+            btn.style.transform = 'scale(0.9)';
+            setTimeout(() => {
+                btn.style.transform = '';
+            }, 150);
+            
+            // Add ripple effect
+    // Shuffle functionality
+    if (shuffleBtn) {
+        shuffleBtn.addEventListener('click', () => {
+            isShuffle = !isShuffle;
+            shuffleBtn.classList.toggle('active');
+            addButtonClickAnimation(shuffleBtn);
+            showToast(isShuffle ? 'Shuffle On' : 'Shuffle Off');
+        });
+    }
+
+    // Repeat functionality
+    if (repeatBtn) {
+        repeatBtn.addEventListener('click', () => {
+            repeatMode = (repeatMode + 1) % 3;
+            const icon = repeatBtn.querySelector('i');
+            
+            if (repeatMode === 0) {
+                repeatBtn.classList.remove('active');
+                icon.className = 'fa-solid fa-repeat';
+                showToast('Repeat Off');
+            } else if (repeatMode === 1) {
+                repeatBtn.classList.add('active');
+                icon.className = 'fa-solid fa-repeat';
+                showToast('Repeat All');
+            } else {
+                repeatBtn.classList.add('active');
+                icon.className = 'fa-solid fa-repeat-1';
+                showToast('Repeat One');
+            }
+            addButtonClickAnimation(repeatBtn);
+        });
+    }
+
+    // Previous/Next track
+    if (prevBtn) {
+        prevBtn.addEventListener('click', () => {
+            console.log('Previous track');
+            currentProgress = 0;
+    // Progress bar functionality
+    let isDraggingProgress = false;
+    
+    if (progressBar) {
+        progressBar.addEventListener('click', (e) => {
+            const rect = progressBar.getBoundingClientRect();
+            const percent = (e.clientX - rect.left) / rect.width;
+            currentProgress = Math.max(0, Math.min(1, percent));
+            updateProgress(currentProgress, progressFill, progressHandle);
+        });
+    }
+
+    if (progressHandle) {
+        progressHandle.addEventListener('mousedown', (e) => {
+            isDraggingProgress = true;
+            e.preventDefault();
+        });
+    }
+
+    document.addEventListener('mousemove', (e) => {
+        if (isDraggingProgress && progressBar) {
+            const rect = progressBar.getBoundingClientRect();
+            const percent = (e.clientX - rect.left) / rect.width;
+            currentProgress = Math.max(0, Math.min(1, percent));
+            updateProgress(currentProgress, progressFill, progressHandle);
+        }
+    });
+
+    document.addEventListener('mouseup', () => {
+        isDraggingProgress = false;
+    });
+
+    function updateProgress(percent, fill, handle) {
+        if (fill) fill.style.width = `${percent * 100}%`;
+        if (handle) handle.style.left = `${percent * 100}%`;
+        
+        // Update time display
+        const totalSeconds = 4 * 60 + 32; // 4:32
+        const currentSeconds = Math.floor(totalSeconds * percent);
+        const minutes = Math.floor(currentSeconds / 60);
+        const seconds = currentSeconds % 60;
+        const timeCurrentEl = document.querySelector('.time-current');
+        if (timeCurrentEl) {
+            timeCurrentEl.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+        }
+    }
+    // Auto-play simulation
+    let autoPlayInterval;
+
+    function startAutoPlay() {
+        if (autoPlayInterval) clearInterval(autoPlayInterval);
+        
+        autoPlayInterval = setInterval(() => {
+            if (isPlaying) {
+                currentProgress += 0.001;
+                if (currentProgress >= 1) {
+                    if (repeatMode === 2) {
+                        currentProgress = 0;
+                    } else if (repeatMode === 1) {
+                        currentProgress = 0;
+                        showToast('⏭️ Next Track');
+                    } else {
+                        currentProgress = 1;
+                        isPlaying = false;
+                        if (playPauseBtn) updatePlayPauseButton(playPauseBtn);
+                    }
+                }
+                updateProgress(currentProgress, progressFill, progressHandle);
+            }
+        }, 100);
+    }
+
+    startAutoPlay();ulation (optional)
+let autoPlayInterval;
+    // Volume functionality
+    let isDraggingVolume = false;
+    let previousVolume = 1;
+    
+    if (volumeBtn) {
+        volumeBtn.addEventListener('click', () => {
+            if (currentVolume > 0) {
+                previousVolume = currentVolume;
+                currentVolume = 0;
+            } else {
+                currentVolume = previousVolume;
+            }
+            updateVolume(currentVolume, volumeFill, volumeHandle);
+            updateVolumeIcon(volumeBtn);
+            addButtonClickAnimation(volumeBtn);
+        });
+    }
+
+    if (volumeBar) {
+        volumeBar.addEventListener('click', (e) => {
+            const rect = volumeBar.getBoundingClientRect();
+            const percent = (e.clientX - rect.left) / rect.width;
+            currentVolume = Math.max(0, Math.min(1, percent));
+            updateVolume(currentVolume, volumeFill, volumeHandle);
+            updateVolumeIcon(volumeBtn);
+        });
+    }
+
+    if (volumeHandle) {
+        volumeHandle.addEventListener('mousedown', (e) => {
+            isDraggingVolume = true;
+            e.preventDefault();
+        });
+    }
+
+    document.addEventListener('mousemove', (e) => {
+        if (isDraggingVolume && volumeBar) {
+            const rect = volumeBar.getBoundingClientRect();
+            const percent = (e.clientX - rect.left) / rect.width;
+            currentVolume = Math.max(0, Math.min(1, percent));
+            updateVolume(currentVolume, volumeFill, volumeHandle);
+            updateVolumeIcon(volumeBtn);
+        }
+    });
+
+    document.addEventListener('mouseup', () => {
+        isDraggingVolume = false;
+    });
+
+    function updateVolume(percent, fill, handle) {
+        if (fill) fill.style.width = `${percent * 100}%`;
+        if (handle) handle.style.left = `${percent * 100}%`;
+    }
+
+    function updateVolumeIcon(btn) {
+        if (!btn) return;
+    // Like button functionality
+    if (likeBtn) {
+        likeBtn.addEventListener('click', () => {
+            likeBtn.classList.toggle('liked');
+            const icon = likeBtn.querySelector('i');
+            if (likeBtn.classList.contains('liked')) {
+                icon.className = 'fa-solid fa-heart';
+                addHeartAnimation(icon);
+                showToast('❤️ Added to Liked Songs');
+            } else {
+                icon.className = 'fa-regular fa-heart';
+                showToast('Removed from Liked Songs');
+            }
+        });
+    }
+
+    // Navigation items
+    const navItems = document.querySelectorAll('.nav-item');
+    navItems.forEach(item => {
+        item.addEventListener('click', (e) => {
+            e.preventDefault();
+            navItems.forEach(nav => nav.classList.remove('active'));
+            item.classList.add('active');
+            
+            const itemName = item.querySelector('span').textContent;
+            showToast(`📍 ${itemName}`);
+        });
+    });
+
+    // Cards hover effect enhancement
+    const cards = document.querySelectorAll('.card, .quick-pick-card');
+    cards.forEach(card => {
+        card.addEventListener('mouseenter', () => {
+            card.style.transition = 'transform 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease';
+            card.style.transform = 'translateY(-8px)';
+            card.style.boxShadow = '0 8px 24px rgba(0, 0, 0, 0.5)';
+        });
+        
+        card.addEventListener('mouseleave', () => {
+            card.style.transform = 'translateY(0)';
+    // Smooth scroll for main content
+    const mainContent = document.querySelector('.main-content');
+    let scrollTimeout;
+
+    if (mainContent) {
+        mainContent.addEventListener('scroll', () => {
+            clearTimeout(scrollTimeout);
+            mainContent.classList.add('scrolling');
+            
+            scrollTimeout = setTimeout(() => {
+                mainContent.classList.remove('scrolling');
+            }, 150);
+        });
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+        // Spacebar - play/pause
+        if (e.code === 'Space' && e.target === document.body) {
+            e.preventDefault();
+            if (playPauseBtn) togglePlayPause(playPauseBtn);
+        }
+        
+        // Arrow right - skip forward
+        if (e.code === 'ArrowRight') {
+            currentProgress = Math.min(1, currentProgress + 0.05);
+            updateProgress(currentProgress, progressFill, progressHandle);
+        }
+        
+        // Arrow left - skip backward
+        if (e.code === 'ArrowLeft') {
+            currentProgress = Math.max(0, currentProgress - 0.05);
+            updateProgress(currentProgress, progressFill, progressHandle);
+        }
+        
+        // Arrow up - volume up
+        if (e.code === 'ArrowUp') {
+            e.preventDefault();
+            currentVolume = Math.min(1, currentVolume + 0.1);
+            updateVolume(currentVolume, volumeFill, volumeHandle);
+            updateVolumeIcon(volumeBtn);
+            showToast(`🔊 ${Math.round(currentVolume * 100)}%`);
+        }
+        
+        // Arrow down - volume down
+        if (e.code === 'ArrowDown') {
+            e.preventDefault();
+            currentVolume = Math.max(0, currentVolume - 0.1);
+            updateVolume(currentVolume, volumeFill, volumeHandle);
+            updateVolumeIcon(volumeBtn);
+            showToast(`🔉 ${Math.round(currentVolume * 100)}%`);
+        }
+    });
+
+    // Initialize volume
+    updateVolume(currentVolume, volumeFill, volumeHandle);
+    
+    // Initialize progress
+    updateProgress(currentProgress, progressFill, progressHandle);
+}
+
+// Utility Functions
+
+// Add ripple effect to buttons
+function addRippleEffect(button) {
+    const ripple = document.createElement('span');
+    ripple.classList.add('ripple');
+    button.appendChild(ripple);
+    
+    setTimeout(() => {
+        ripple.remove();
+    }, 600);
+}
+
+// Add button click animation
+function addButtonClickAnimation(button) {
+    button.style.transform = 'scale(0.95)';
+    setTimeout(() => {
+        button.style.transform = '';
+    }, 150);
+}
+
+// Add heart animation
+function addHeartAnimation(icon) {
+    icon.style.animation = 'heartBeat 0.5s ease';
+    setTimeout(() => {
+        icon.style.animation = '';
+    }, 500);
+}
+
+// Toast notification system
+let toastTimeout;
+function showToast(message) {
+    // Remove existing toast
+    const existingToast = document.querySelector('.toast');
+    if (existingToast) {
+        existingToast.remove();
+    }
+    
+    // Create new toast
+    const toast = document.createElement('div');
+    toast.className = 'toast';
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    // Trigger animation
+    setTimeout(() => {
+        toast.classList.add('show');
+    }, 10);
+    
+    // Remove toast after delay
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => {
+            toast.remove();
+        }, 300);
+    }, 2000);
+}
+
+// Add animation when page loads
+window.addEventListener('load', () => {
+    document.body.style.opacity = '0';
+    document.body.style.transition = 'opacity 0.5s ease';
+    setTimeout(() => {
+        document.body.style.opacity = '1';
+    }, 100);
+    
+    // Animate cards on load
+    const cards = document.querySelectorAll('.card, .quick-pick-card');
+    cards.forEach((card, index) => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(20px)';
+        setTimeout(() => {
+            card.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+            card.style.opacity = '1';
+            card.style.transform = 'translateY(0)';
+        }, index * 50);
+    });
+    
+    console.log('🎵 Spotify Clone loaded successfully!');
+    console.log('⌨️ Keyboard shortcuts:');
+    console.log('  - Spacebar: Play/Pause');
+    console.log('  - Arrow Left/Right: Skip backward/forward');
+    console.log('  - Arrow Up/Down: Volume up/down');
+});
+    
+    // Player right buttons
+    const iconBtns = document.querySelectorAll('.player-right .icon-btn');
+    iconBtns.forEach((btn, index) => {
+        if (!btn.id) { // Skip volume button as it's already handled
+            btn.addEventListener('click', () => {
+                addButtonClickAnimation(btn);
+                const btnIcons = ['Queue', 'Connect to a device', '', 'Full screen'];
+                if (btnIcons[index]) {
+                    showToast(btnIcons[index]);
+                }
+            });
+        }
+    });Like button functionality
+likeBtn.addEventListener('click', () => {
+    likeBtn.classList.toggle('liked');
+    const icon = likeBtn.querySelector('i');
+    if (likeBtn.classList.contains('liked')) {
+        icon.className = 'fa-solid fa-heart';
+    } else {
+        icon.className = 'fa-regular fa-heart';
+    }
+});
+
+// Navigation items
+const navItems = document.querySelectorAll('.nav-item');
+navItems.forEach(item => {
+    item.addEventListener('click', (e) => {
+        e.preventDefault();
+        navItems.forEach(nav => nav.classList.remove('active'));
+        item.classList.add('active');
+    });
+});
+
+// Cards hover effect enhancement
+const cards = document.querySelectorAll('.card, .quick-pick-card');
+cards.forEach(card => {
+    card.addEventListener('mouseenter', () => {
+        card.style.transition = 'transform 0.3s, background-color 0.3s';
+        card.style.transform = 'translateY(-4px)';
+    });
+    
+    card.addEventListener('mouseleave', () => {
+        card.style.transform = 'translateY(0)';
+    });
+});
+
+// Create playlist button
+const createPlaylistBtn = document.querySelector('.create-playlist-btn');
+createPlaylistBtn.addEventListener('click', () => {
+    alert('Create Playlist feature - Coming soon!');
+});
+
+// Smooth scroll for main content
+const mainContent = document.querySelector('.main-content');
+let scrollTimeout;
+
+mainContent.addEventListener('scroll', () => {
+    clearTimeout(scrollTimeout);
+    
+    // Add scrolling class for effects if needed
+    mainContent.classList.add('scrolling');
+    
+    scrollTimeout = setTimeout(() => {
+        mainContent.classList.remove('scrolling');
+    }, 150);
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+    // Spacebar - play/pause
+    if (e.code === 'Space' && e.target === document.body) {
+        e.preventDefault();
+        togglePlayPause();
+    }
+    
+    // Arrow right - skip forward
+    if (e.code === 'ArrowRight') {
+        currentProgress = Math.min(1, currentProgress + 0.05);
+        updateProgress(currentProgress);
+    }
+    
+    // Arrow left - skip backward
+    if (e.code === 'ArrowLeft') {
+        currentProgress = Math.max(0, currentProgress - 0.05);
+        updateProgress(currentProgress);
+    }
+    
+    // Arrow up - volume up
+    if (e.code === 'ArrowUp') {
+        e.preventDefault();
+        currentVolume = Math.min(1, currentVolume + 0.1);
+        updateVolume(currentVolume);
+        updateVolumeIcon();
+    }
+    
+    // Arrow down - volume down
+    if (e.code === 'ArrowDown') {
+        e.preventDefault();
+        currentVolume = Math.max(0, currentVolume - 0.1);
+        updateVolume(currentVolume);
+        updateVolumeIcon();
+    }
+});
+
+// Initialize volume
+updateVolume(currentVolume);
+
+// Add animation when page loads
+window.addEventListener('load', () => {
+    document.body.style.opacity = '0';
+    document.body.style.transition = 'opacity 0.3s';
+    setTimeout(() => {
+        document.body.style.opacity = '1';
+    }, 100);
+});
+
+console.log('Spotify Clone loaded successfully! 🎵');
+console.log('Keyboard shortcuts:');
+console.log('- Spacebar: Play/Pause');
+console.log('- Arrow Left/Right: Skip backward/forward');
+console.log('- Arrow Up/Down: Volume up/down');
